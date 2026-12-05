@@ -2721,6 +2721,10 @@ item_data_table = {
 loc_data_table = {**{"Quest: " + k : v for k, v in quest_data_table.items()}, **loc_data_table}
 # Gear Kind Found
 loc_data_table.update({k + " Found" : v for k, v in gear_data_table.items()})
+#Challenge Levels
+for k,v in [loc for loc in loc_data_table.items() if loc[0].startswith("Challenge") and "general" in loc[1].tags]:
+    for  chal_lvl in range(1,6):
+        loc_data_table[f"{k} Lvl {chal_lvl}"] = v
 
 # License Items
 item_data_table.update({"License: " + k : v for k, v in gear_data_table.items()})

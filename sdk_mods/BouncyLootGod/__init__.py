@@ -1462,6 +1462,9 @@ def on_challenge_complete(obj: unreal.UObject, args: unreal.WrappedStruct, ret, 
         # TODO: challenge could be included in include_locations with the challenge_checks setting off
         return
     pn = args.ChalDef.PathName(args.ChalDef)
+    lvl = args.LevelIdx + 1 #0 indexed
+    if len(args.ChalDef.Levels) > 0 and blg.settings.get("challenge_checks", 0) > 1:
+        pn += F" Lvl {lvl}"
     loc_name = challenge_dict.get(pn)
     if not loc_name:
         print("unknown challenge: " + pn)
