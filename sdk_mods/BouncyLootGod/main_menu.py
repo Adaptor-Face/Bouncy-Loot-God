@@ -21,18 +21,16 @@ def add_list_item(
         _3: Any,
         _4: BoundFunction,
 ) -> type[Block] | None:
-    if not get_globals().settings.get("character_selected", None):
-        return True
     if args.Caption == "$WillowMenu.WillowScrollingListDataProviderFrontEnd.Play_NewGame" :
             # Add the mod entry right before the New Game option in the menu
         with prevent_hooking_direct_calls():
-            obj.AddListItem(PLAY_AP_EVENT_ID, PLAY_AP_MENU_NAME, False, False)
+            obj.AddListItem(PLAY_AP_EVENT_ID, PLAY_AP_MENU_NAME, not get_globals().settings.get("character_selected", None), False)
     return None
 
 
 # These hooks are called to generate the relevant menu entries, we use them to enable and disable
 # the per-item hook
-@hook("WillowGame.WillowScrollingListDataProviderFrontEnd:Populate", immediately_enable=True)
+@hook("WillowGame.WillowScrollingListDataProviderFrontEnd:Populate")
 def frontend_populate_pre(*_: Any) -> None:
     add_list_item.enable()
 
@@ -40,7 +38,6 @@ def frontend_populate_pre(*_: Any) -> None:
 @hook(
     "WillowGame.WillowScrollingListDataProviderFrontEnd:Populate",
     Type.POST_UNCONDITIONAL,
-    immediately_enable=True,
 )
 def frontend_populate_post(*_: Any) -> None:
     add_list_item.disable()
@@ -55,12 +52,12 @@ templates = {
     "Doppelganger": "GD_QuincePackageDef.Profiles.Profile_Doppelganger",
 }
 char_selection_movies = {
-    "FR4G-TP": "/package/UI_CharacterPortraits/Fragtrap",
-    "Lawbringer": "/package/UI_CharacterPortraits/Nisha",
-    "Gladiator": "/package/UI_CharacterPortraits/Athena",
-    "Enforcer": "/package/UI_CharacterPortraits/Wilhelm",
-    "Baroness": "/package/CRO_UI_CharacterPortraits/Aurelia",
-    "Doppelganger": "/package/UI_QU_CharacterPortraits/Jack",
+    "FR4G-TP": "/ package/UI_CharacterPortraits/Fragtrap",
+    "Lawbringer": "/ package/UI_CharacterPortraits/Nisha",
+    "Gladiator": "/ package/UI_CharacterPortraits/Athena",
+    "Enforcer": "/ package/UI_CharacterPortraits/Wilhelm",
+    "Baroness": "/ package/CRO_UI_CharacterPortraits/Aurelia",
+    "Doppelganger": "/ package/UI_QU_CharacterPortraits/Jack",
 }
 def setup_ap_save(template_name) -> None:
     template_save_game = unrealsdk.find_object('PlayerSaveGame', template_name)
@@ -72,7 +69,7 @@ def setup_ap_save(template_name) -> None:
 
 # Called whenever any entry in the menus is clicked. Since we use a custom event, we need a custom
 # implementation to actually open it.
-@hook("WillowGame.WillowScrollingListDataProviderFrontEnd:HandleClick", immediately_enable=True)
+@hook("WillowGame.WillowScrollingListDataProviderFrontEnd:HandleClick")
 def frontend_handle_click(
         _1: UObject,
         args: WrappedStruct,
@@ -85,13 +82,49 @@ def frontend_handle_click(
             char_option = get_globals().settings.get("character_selected", None)
             if char_option != "NOT_FOUND":
                 setup_ap_save(templates[char_option])
-                return _1.HandleClick(int(_1.EVENT_ID_CONTINUE), args.TheList)
+                return _1.HandleClick(int(_1.EVENT_ID_NEW_GAME), args.TheList)
             return Block, True
 
     return None
 
+def refresh_ap_main_menu():
+    for scroll_list in unrealsdk.find_all('WillowScrollingList'):
+        if str(scroll_list.MyOwnerMovie).startswith("FrontendGFxMovie"):
+            scroll_list.Refresh()
 
-@hook("WillowGame.CharacterSelectionGFxObject:AddSelectableCharacter", immediately_enable=True)
+@hook("WillowGame.CharacterSelectionReduxGFxMovie:Start", Type.POST)
+def select_character_start(
+        mov: UObject,
+        _1: WrappedStruct,
+        _3: Any,
+        _4: BoundFunction):
+    char_selection = get_globals().settings.get("character_selected", None)
+    if not char_selection:
+        return
+    chars = [char for char in mov.SelectableCharacters if char.GetPortraitSwfMoviePath() == char_selection_movies[char_selection]]
+    mov.SelectableCharacters = chars
+    if len(chars) == 1:
+        mov.SetSelectedCharacterIndex(0, 0)
+    
+@hook("WillowGame.WillowSaveGameManager:SaveGame")
+def save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
+    save_prefix = f"BLG_{get_globals().settings.get("seed", None)}"
+    if save_prefix and not args.FileName.startswith(save_prefix):
+        return Block, mgr.SaveGame(args.ControllerId, args.SaveGame, f"{save_prefix}{args.FileName}", args.PS3UserNum)
+    return None
+@hook("WillowGame.WillowSaveGameManager:GetSaveGameList")
+def get_save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
+    save_prefix = f"BLG_{get_globals().settings.get("seed", None)}"
+    if save_prefix and not args.SaveFilePrefix.startswith(save_prefix):
+        return Block, mgr.GetSaveGameList(args.ControllerId, args.PS3UserNum, f"{save_prefix}{args.SaveFilePrefix}", args.PS3UserNum)
+    return None
+@hook("WillowGame.LoadCharacterLobbyGFxObject:SetCharacterInfo")
+def get_save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
+    save_prefix = f"BLG_{get_globals().settings.get("seed", None)}"
+    if save_prefix and not args.SaveFilePrefix.startswith(save_prefix):
+        return Block, mgr.GetSaveGameList(args.ControllerId, args.PS3UserNum, f"{save_prefix}{args.SaveFilePrefix}", args.PS3UserNum)
+    return None
+@hook("WillowGame.CharacterSelectionGFxObject:AddSelectableCharacter")
 def add_select_character(
         _1: UObject,
         args: WrappedStruct,
@@ -106,6 +139,10 @@ def add_select_character(
         return Block
     return None
 main_menu_hooks = [
+    add_select_character,
+    save_game_ap,
+    get_save_game_ap,
+    select_character_start,
     frontend_populate_pre,
     frontend_handle_click,
     frontend_populate_post

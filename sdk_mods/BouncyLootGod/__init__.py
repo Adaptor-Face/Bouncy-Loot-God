@@ -79,7 +79,7 @@ from BouncyLootGod.objectives import update_objective
 from BouncyLootGod.networking import push_locations
 from BouncyLootGod.black_market import black_market_hooks
 from BouncyLootGod.character_select import character_hooks
-from BouncyLootGod.main_menu import main_menu_hooks
+from BouncyLootGod.main_menu import main_menu_hooks, refresh_ap_main_menu
 
 storage_dir = os.path.join(SETTINGS_DIR, "blgstor")
 
@@ -415,6 +415,7 @@ def fetch_settings():
         msg = blg.sock.recv(4096)
         msg_str = msg.decode()
         blg.settings = json.loads(msg_str)
+        blg.settings["character_selected"] = blg.settings.get("character_selected", "Lawbringer")
     except socket.error as error:
         print(error)
         show_chat_message("fetch_settings: something went wrong.")
@@ -461,6 +462,7 @@ def check_is_archi_connected():
         else:
             # reset items_received, maintain anything in locs_to_send
             blg.game_items_received = dict()
+        refresh_ap_main_menu()
     except socket.error as error:
         print(error)
         show_chat_message("check_is_archi_connected: something went wrong.")
