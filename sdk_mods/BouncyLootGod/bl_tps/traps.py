@@ -73,16 +73,17 @@ def player_active(pc):
     return pc.GetHudMovie() is not None and not pc.IsPaused()
 active_holds = dict()
 def add_ticks_or_wait_for_player_active(pc, ticks_to_add_to_existing:int = None, tick_id:str = None):
-    hold = active_holds.get(tick_id)
+    hold = active_holds.get(tick_id, None)
     if hold is None:
-        yield from wait_for_player_active(pc, None, tick_id)
+        for _ in wait_for_player_active(pc, None, tick_id):
+            pass
     else:
         active_holds[tick_id] += ticks_to_add_to_existing
     yield hold is not None
 
 
 def wait_for_player_active(pc, ticks_to_hold:int = None, tick_id:str = None):
-    if active_holds[tick_id]:
+    if active_holds.get(tick_id, None):
         active_holds[tick_id] += ticks_to_hold or 0
     else:
         active_holds[tick_id] = ticks_to_hold or 0
@@ -269,8 +270,7 @@ def trigger_game_trap(trap_name):
     return False
 def player_fov(fov, duration=15):
     pc = get_pc()
-    appended_to_existing = yield from add_ticks_or_wait_for_player_active(pc, duration*5, 'player_fov')
-    if appended_to_existing:
+    if next(add_ticks_or_wait_for_player_active(pc, duration*5, 'player_fov')):
         return
     display_claptrapped_ui(duration_override=duration, skill_name_override="Trap: Field of View")
     fov_bk_default = pc.DefaultFov
@@ -288,8 +288,7 @@ def tiny_player_screen(duration=15):
     si = vp.SplitscreenInfo
     screen = si[0].PlayerData[0]
     size = 0.2
-    appended_to_existing = yield from add_ticks_or_wait_for_player_active(pc, duration*5, 'tiny_player_screen')
-    if appended_to_existing:
+    if next(add_ticks_or_wait_for_player_active(pc, duration*5, 'tiny_player_screen')):
         return
     hud_gfx = pc.GetHudMovie()
     org_dimensions = hud_gfx.GetViewportDimensions()
@@ -355,8 +354,7 @@ def tiny_player_screen(duration=15):
     
 def rotate_player(duration=15):
     pc = get_pc()
-    appended_to_existing = yield from add_ticks_or_wait_for_player_active(pc, duration*5, 'rotate_player')
-    if appended_to_existing:
+    if next(add_ticks_or_wait_for_player_active(pc, duration*5, 'rotate_player')):
         return
     invert_gamepad =pc.PlayerInput.bInvertGamePad
     invert_gamepad_move =pc.PlayerInput.bInvertGamePadMove
@@ -386,7 +384,7 @@ def rotate_player(duration=15):
     
 def drop_moonstone_cluster(percentage_to_drop, tick_rate, max_duration=30):
     pc = get_pc()
-    yield from add_ticks_or_wait_for_player_active(pc)
+    next(add_ticks_or_wait_for_player_active(pc))
     dropped = 0
     moonstone = pc.PlayerReplicationInfo.Currency[1]
     max_to_drop = moonstone.CurrentAmount * percentage_to_drop
