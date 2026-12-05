@@ -24,7 +24,9 @@ def add_list_item(
     if args.Caption == "$WillowMenu.WillowScrollingListDataProviderFrontEnd.Play_NewGame" :
             # Add the mod entry right before the New Game option in the menu
         with prevent_hooking_direct_calls():
-            obj.AddListItem(PLAY_AP_EVENT_ID, PLAY_AP_MENU_NAME, not get_globals().settings.get("character_selected", None), False)
+            blg = get_globals()
+            enable_ap_play = blg.is_archi_connected and blg.settings.get("character_selected", None)
+            obj.AddListItem(PLAY_AP_EVENT_ID, PLAY_AP_MENU_NAME, not enable_ap_play, False)
     return None
 
 
@@ -98,7 +100,10 @@ def select_character_start(
         _1: WrappedStruct,
         _3: Any,
         _4: BoundFunction):
-    char_selection = get_globals().settings.get("character_selected", None)
+    blg = get_globals()
+    if not blg.is_archi_connected:
+        return
+    char_selection = blg.settings.get("character_selected", None)
     if not char_selection:
         return
     chars = [char for char in mov.SelectableCharacters if char.GetPortraitSwfMoviePath() == char_selection_movies[char_selection]]
@@ -108,29 +113,30 @@ def select_character_start(
     
 @hook("WillowGame.WillowSaveGameManager:SaveGame")
 def save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
-    save_prefix = f"BLG_{get_globals().settings.get("seed", None)}"
+    blg = get_globals()
+    save_prefix = f"BLG_{blg.settings.get("seed", None)}"
     if save_prefix and not args.FileName.startswith(save_prefix):
         return Block, mgr.SaveGame(args.ControllerId, args.SaveGame, f"{save_prefix}{args.FileName}", args.PS3UserNum)
     return None
 @hook("WillowGame.WillowSaveGameManager:GetSaveGameList")
 def get_save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
-    save_prefix = f"BLG_{get_globals().settings.get("seed", None)}"
+    blg = get_globals()
+    save_prefix = f"BLG_{blg.settings.get("seed", None)}"
     if save_prefix and not args.SaveFilePrefix.startswith(save_prefix):
         return Block, mgr.GetSaveGameList(args.ControllerId, args.PS3UserNum, f"{save_prefix}{args.SaveFilePrefix}", args.PS3UserNum)
     return None
 @hook("WillowGame.LoadCharacterLobbyGFxObject:SetCharacterInfo")
-def get_save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
-    save_prefix = f"BLG_{get_globals().settings.get("seed", None)}"
-    if save_prefix and not args.SaveFilePrefix.startswith(save_prefix):
-        return Block, mgr.GetSaveGameList(args.ControllerId, args.PS3UserNum, f"{save_prefix}{args.SaveFilePrefix}", args.PS3UserNum)
-    return None
+def set_save_game_ap_char_info(mgr: UObject, args, ret: Any, func: BoundFunction):
+    blg = get_globals()
+    with prevent_hooking_direct_calls():
+        args.CharPlaythrough += f"   <font color='#BB2222' size='12'>AP - {blg.settings.get("seed")}</font>" 
+        return Block, func(args)
 @hook("WillowGame.CharacterSelectionGFxObject:AddSelectableCharacter")
 def add_select_character(
         _1: UObject,
         args: WrappedStruct,
         _3: Any,
         _4: BoundFunction):
-    print(args.IconMoviePath)
     char_selection = get_globals().settings.get("character_selected", None)
     if not char_selection:
         return True
@@ -142,6 +148,7 @@ main_menu_hooks = [
     add_select_character,
     save_game_ap,
     get_save_game_ap,
+    set_save_game_ap_char_info,
     select_character_start,
     frontend_populate_pre,
     frontend_handle_click,
