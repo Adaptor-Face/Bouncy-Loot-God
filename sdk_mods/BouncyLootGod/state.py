@@ -185,6 +185,7 @@ def init_globals():
 def set_globals(_blg):
     global blg
     blg = _blg
+    blg.settings["character_selected"] = blg.settings.get("character_selected", "Lawbringer")
 
 
 def get_globals():

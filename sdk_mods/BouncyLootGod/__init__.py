@@ -79,6 +79,7 @@ from BouncyLootGod.objectives import update_objective
 from BouncyLootGod.networking import push_locations
 from BouncyLootGod.black_market import black_market_hooks
 from BouncyLootGod.character_select import character_hooks
+from BouncyLootGod.main_menu import main_menu_hooks
 
 storage_dir = os.path.join(SETTINGS_DIR, "blgstor")
 
@@ -1824,6 +1825,7 @@ mod_instance = build_mod(
         *black_market_hooks,
         *character_hooks,
         *mission_hooks,
+        *main_menu_hooks
     ]
 )
 
