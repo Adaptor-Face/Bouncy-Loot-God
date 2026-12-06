@@ -114,15 +114,17 @@ def select_character_start(
 @hook("WillowGame.WillowSaveGameManager:SaveGame")
 def save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
     blg = get_globals()
-    save_prefix = f"BLG_{blg.settings.get("seed", None)}"
-    if save_prefix and not args.FileName.startswith(save_prefix):
+    seed = blg.settings.get("seed", None)
+    save_prefix = f"BLG_{seed}"
+    if blg.is_archi_connected and seed and not args.FileName.startswith(save_prefix):
         return Block, mgr.SaveGame(args.ControllerId, args.SaveGame, f"{save_prefix}{args.FileName}", args.PS3UserNum)
     return None
 @hook("WillowGame.WillowSaveGameManager:GetSaveGameList")
 def get_save_game_ap(mgr: UObject, args, ret: Any, func: BoundFunction):
     blg = get_globals()
-    save_prefix = f"BLG_{blg.settings.get("seed", None)}"
-    if save_prefix and not args.SaveFilePrefix.startswith(save_prefix):
+    seed = blg.settings.get("seed", None)
+    save_prefix = f"BLG_{seed}"
+    if blg.is_archi_connected and seed and not args.SaveFilePrefix.startswith(save_prefix):
         return Block, mgr.GetSaveGameList(args.ControllerId, args.PS3UserNum, f"{save_prefix}{args.SaveFilePrefix}", args.PS3UserNum)
     return None
 @hook("WillowGame.LoadCharacterLobbyGFxObject:SetCharacterInfo")
