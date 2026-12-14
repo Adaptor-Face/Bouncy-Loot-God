@@ -6,6 +6,7 @@ from ui_utils import show_chat_message
 from unrealsdk.hooks import Type, Block, prevent_hooking_direct_calls
 from BouncyLootGod.state import ApItemMesh, game_is_bl2, game_is_tps, get_globals
 from BouncyLootGod.helpers import add_money
+from BouncyLootGod.networking import send_location_discovered
 if game_is_tps():
     from BouncyLootGod.bl_tps.loot_pools import spawn_gear
 else:
@@ -82,7 +83,7 @@ if game_is_tps():
         ("Glitch Package", "Prop_Co_ShiftItems.Meshes.Co_DahlShift_SatellitePhone", "FX_CREA_PrimalBeast.Materials.Mati_Ice_Chunk"),
         ("Laser Package", "Prop_Details.Meshes.GiftBow", "FX_CREA_PrimalBeast.Materials.Mati_Ice_Chunk"),
         ("RocketLauncher Package", "Prop_Details.Meshes.BeerBottle", "FX_CREA_PrimalBeast.Materials.Mati_Ice_Chunk"), #TODO: Replace with moonstone loot when implemented as filler
-        ("Money", "Prop_Details.Meshes.Crumpets", "FX_CREA_PrimalBeast.Materials.Mati_Ice_Chunk"),
+        ("Random Hint", "Prop_Details.Meshes.Crumpets", "FX_CREA_PrimalBeast.Materials.Mati_Ice_Chunk"),
     ]
 else:
     bm_purchasables = [
@@ -219,6 +220,11 @@ def black_market_buy_item(obj: unreal.UObject, args: unreal.WrappedStruct, ret, 
             pc.ConsoleCommand("set GD_Iris_SlotMachine.Iris_SlotMachine:BehaviorProviderDefinition_0.Behavior_RandomBranch_1199 Conditions (0,0,0,0,1,0,0,0,0,0,0,0)")
         except:
             pass
+    elif name == "Random Hint":
+        locations = blg.locations_checked
+        locations_hinted = blg.settings.get("locations_scouted", [])
+        loc_to_hint = random.choice([loc for loc in locations if loc not in locations_hinted])
+        send_location_discovered(loc_to_hint)
     else:
         show_chat_message("Option not implemented")
         pc.PlayerReplicationInfo.AddCurrencyOnHand(1, bm_price)
